@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>P6DCS — Word Template Filler</title>
+
+<!-- Tailwind CSS (Play CDN) -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- PizZip (with CDN fallback in case the primary 404s) -->
+<script src="https://unpkg.com/pizzip@3.1.7/dist/pizzip.min.js"></script>
+<script>
+  if (typeof PizZip === "undefined") {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/pizzip@3.1.7/dist/pizzip.min.js"><\/script>');
+  }
+</script>
+<script>
+  if (typeof PizZip === "undefined") {
+    document.write('<script src="https://unpkg.com/pizzip/dist/pizzip.js"><\/script>');
+  }
+</script>
+<!-- Docxtemplater core -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/docxtemplater/3.37.12/docxtemplater.js"></script>
+<!-- FileSaver.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.4/FileSaver.min.js"></script>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Public+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          display: ['"Bricolage Grotesque"', 'sans-serif'],
+          body: ['"Public Sans"', 'sans-serif'],
+        },
+      },
+    },
+  };
+</script>
+
+<style>
+  :root {
+    --ink: #0f1226;
+    --indigo: #4f46e5;
+    --indigo-deep: #3730a3;
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: '"Public Sans"', sans-serif;
+    color: var(--ink);
+    background-color: #f4f5fb;
+    background-image:
+      radial-gradient(ellipse 80% 60% at 12% -10%, rgba(99,102,241,0.18), transparent 60%),
+      radial-gradient(ellipse 70% 55% at 100% 110%, rgba(56,189,248,0.16), transparent 60%),
+      radial-gradient(circle at 50% 50%, rgba(15,18,38,0.025) 1px, transparent 1px);
+    background-size: auto, auto, 22px 22px;
+    background-attachment: fixed;
+  }
+  .card-shadow {
+    box-shadow: 0 1px 1px rgba(15,18,38,.04), 0 8px 24px -8px rgba(15,18,38,.12), 0 30px 60px -30px rgba(79,70,229,.25);
+  }
+  .drop-active {
+    border-color: var(--indigo) !important;
+    background: rgba(79,70,229,.06) !important;
+    transform: scale(1.01);
+  }
+  .field-anim { animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .btn-primary {
+    background-image: linear-gradient(135deg, var(--indigo), var(--indigo-deep));
+    box-shadow: 0 8px 20px -6px rgba(79,70,229,.55);
+  }
+  .btn-primary:hover { filter: brightness(1.07); box-shadow: 0 12px 26px -6px rgba(79,70,229,.6); }
+  .btn-primary:active { transform: translateY(1px); }
+  input:focus { outline: none; box-shadow: 0 0 0 4px rgba(79,70,229,.15); border-color: var(--indigo); }
+  ::selection { background: rgba(79,70,229,.2); }
+  /* toast */
+  #toast-wrap { perspective: 800px; }
+  .toast { animation: toastIn .35s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-12px) scale(.96); } to { opacity: 1; transform: none; } }
+  .badge { letter-spacing: .04em; }
+  .scroll-thin::-webkit-scrollbar { width: 8px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: rgba(79,70,229,.25); border-radius: 99px; }
+  /* field formatting toggles */
+  .fmt-btn {
+    width: 24px; height: 22px; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; line-height: 1; color: #94a3b8;
+    border: 1px solid #e2e8f0; background: #fff;
+    cursor: pointer; transition: all .12s ease; user-select: none;
+  }
+  .fmt-btn:hover { color: #4f46e5; border-color: #c7d2fe; }
+  .fmt-btn.active { color: #fff; background: #4f46e5; border-color: #4f46e5; }
+  .fmt-btn[data-fmt="bold"] { font-weight: 800; }
+  .fmt-btn[data-fmt="italic"] { font-style: italic; font-family: Georgia, serif; }
+  .fmt-btn[data-fmt="underline"] { text-decoration: underline; }
+</style>
+</head>
+
+<body class="min-h-full antialiased">
+
+  <!-- Toast container -->
+  <div id="toast-wrap" class="fixed top-5 right-5 z-50 flex flex-col gap-3 w-[min(92vw,360px)]"></div>
+
+  <main class="min-h-full flex flex-col items-center justify-center px-4 py-10">
+
+    <!-- Header -->
+    <header class="text-center mb-8 max-w-2xl">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/70 border border-indigo-100 badge text-[11px] font-semibold uppercase text-indigo-600 mb-4">
+        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Runs 100% in your browser
+      </div>
+      <h1 class="font-display font-extrabold text-4xl sm:text-5xl tracking-tight leading-[1.05]">
+        P6<span class="text-indigo-600">DCS</span>
+      </h1>
+      <p class="mt-3 text-slate-500 text-base sm:text-sm">
+        Drop a Word template, fill in the blanks, download the finished document. No upload, no server, no fuss.
+      </p>
+    </header>
+
+    <!-- Card -->
+    <section class="w-full max-w-2xl bg-white/85 backdrop-blur rounded-3xl border border-white card-shadow overflow-hidden">
+
+      <!-- ===== UPLOAD VIEW ===== -->
+      <div id="upload-view" class="p-7 sm:p-10">
+
+        <!-- Optional: pick the P6DCS template folder and choose from a dropdown -->
+        <div id="folder-block" class="mb-6 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 hidden">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-slate-800">Template library</p>
+              <p id="folder-hint" class="text-xs text-slate-500 mt-0.5">Load your <span class="font-mono text-indigo-600">P6DCS</span> folder to pick a template from the list.</p>
+            </div>
+            <button id="folder-btn" type="button" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-indigo-200 text-sm font-medium text-indigo-600 hover:bg-indigo-50 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-.9-.9a1.5 1.5 0 0 0-1.06-.44H4.5A2.25 2.25 0 0 0 2.25 6.75v10.5A2.25 2.25 0 0 0 4.5 19.5h15a2.25 2.25 0 0 0 2.25-2.25V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" /></svg>
+              Load folder
+            </button>
+          </div>
+          <input id="folder-input" type="file" webkitdirectory directory multiple class="hidden" />
+          <div id="folder-select-wrap" class="mt-3 hidden">
+            <label for="folder-select" class="block text-xs font-semibold text-slate-600 mb-1.5">Choose a template</label>
+            <select id="folder-select" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[15px] text-slate-800 transition-shadow">
+              <option value="">— Select a document —</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="folder-divider" class="relative my-5 hidden">
+          <div class="border-t border-slate-200"></div>
+          <span class="absolute left-1/2 -translate-x-1/2 -top-2.5 bg-white px-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">or</span>
+        </div>
+
+        <label id="dropzone"
+          class="group relative flex flex-col items-center justify-center text-center gap-4 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 px-6 py-14 cursor-pointer transition-all duration-200 hover:border-indigo-400 hover:bg-indigo-50/40">
+          <input id="file-input" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" />
+          <div class="flex items-center justify-center w-16 h-16 rounded-2xl bg-white shadow-sm border border-slate-100 group-hover:scale-105 transition-transform">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 7.5 12 3m0 0L7.5 7.5M12 3v13.5" />
+            </svg>
+          </div>
+          <div>
+            <p class="font-display font-semibold text-lg text-slate-800">Drop your <span class="text-indigo-600">.docx</span> here</p>
+            <p class="text-sm text-slate-500 mt-1">or <span class="text-indigo-600 font-medium underline underline-offset-2">browse files</span> — only Word documents are accepted</p>
+          </div>
+        </label>
+
+        <div class="mt-6 rounded-xl bg-slate-50 border border-slate-100 p-4 text-sm text-slate-500 leading-relaxed">
+          <span class="font-semibold text-slate-700">Tip:</span> Add placeholders to your Word file using
+          <code class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-indigo-600 font-mono text-[12px]">{curly_braces}</code>
+          or
+          <code class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-indigo-600 font-mono text-[12px]">[square_brackets]</code>.
+          Each one becomes a field below.
+        </div>
+      </div>
+
+      <!-- ===== FORM VIEW ===== -->
+      <div id="form-view" class="hidden">
+        <div class="flex items-center justify-between gap-3 px-7 sm:px-10 pt-7 pb-5 border-b border-slate-100">
+          <div class="min-w-0">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-indigo-500">Editing template</p>
+            <p id="file-name" class="font-display font-semibold text-lg text-slate-800 truncate"></p>
+            <p id="tag-count" class="text-sm text-slate-500"></p>
+          </div>
+          <button id="reset-btn" class="shrink-0 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-indigo-600 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" /></svg>
+            New file
+          </button>
+        </div>
+
+        <div id="fields" class="px-7 sm:px-10 py-7 grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-5 max-h-[52vh] overflow-y-auto scroll-thin"></div>
+
+        <div class="px-7 sm:px-10 py-6 bg-slate-50/70 border-t border-slate-100 flex flex-col sm:flex-row items-center gap-3">
+          <button id="fill-sample" class="order-2 sm:order-1 text-sm font-medium text-slate-500 hover:text-indigo-600 transition-colors">
+            Clear all fields
+          </button>
+          <div class="order-1 sm:order-2 sm:ml-auto w-full sm:w-auto">
+            <button id="generate-btn" class="btn-primary w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-white font-semibold tracking-tight transition-all">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
+              Generate &amp; Download
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <p class="mt-6 text-xs text-slate-400 text-center max-w-md">
+      Your document never leaves this device. All parsing and rendering happen locally in the browser.
+    </p>
+    <p class="mt-6 text-xs text-slate-400 text-center max-w-md">
+      © 2023 P6s. All rights reserved.
+    </p>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* =====================================================================
+     COMPANY PRESETS  —  EDIT THIS BLOCK FOR YOUR COMPANY
+     ---------------------------------------------------------------------
+     Any placeholder in your .docx whose name matches a key below is
+     auto-filled with the value here, so you never re-type company info.
+     - Match is case-insensitive and ignores extra spaces.
+     - Use the SAME placeholder text in your .docx, e.g. [COMPANY NAME].
+     - Leave a value blank ("") to pre-clear that field.
+     - Add/remove lines freely. Fields not listed stay empty for the user.
+     ===================================================================== */
+  const COMPANY_INFO = {
+    "COMPANY NAME":            "P6 Data & Consulting Services",
+    "COMPANY STREET ADDRESS":  "123 Example Street, Suite 100",
+    "COMPANY CITY, STATE, ZIP":"Ahmedabad, Gujarat, 380001",
+    "COMPANY EMAIL":           "hr@p6dcs.example",
+    "COMPANY WEBSITE":         "www.p6dcs.example",
+    "COMPANY PHONE":           "+91 00000 00000"
+    // "AUTHORIZED SIGNATORY NAME": "Jane Doe",
+    // "AUTHORIZED SIGNATORY TITLE": "Director, Human Resources",
+  };
+  /* ===================== END COMPANY PRESETS ========================== */
+
+  /* Name of the folder (sitting next to this HTML file) that holds your
+     .docx templates. Used for automatic detection when the page is served
+     by a local web server. */
+  const TEMPLATE_FOLDER = "P6DCS";
+
+  function normKey(s) { return String(s).trim().replace(/\s+/g, " ").toUpperCase(); }
+  const COMPANY_LOOKUP = {};
+  Object.keys(COMPANY_INFO).forEach(function (k) {
+    COMPANY_LOOKUP[normKey(k)] = COMPANY_INFO[k];
+  });
+  function companyValueFor(name) {
+    const key = normKey(name);
+    return Object.prototype.hasOwnProperty.call(COMPANY_LOOKUP, key) ? COMPANY_LOOKUP[key] : null;
+  }
+
+  // ---------- Element refs ----------
+  const fileInput   = document.getElementById("file-input");
+  const dropzone    = document.getElementById("dropzone");
+  const uploadView  = document.getElementById("upload-view");
+  const formView    = document.getElementById("form-view");
+  const fieldsWrap  = document.getElementById("fields");
+  const fileNameEl  = document.getElementById("file-name");
+  const tagCountEl  = document.getElementById("tag-count");
+  const resetBtn    = document.getElementById("reset-btn");
+  const clearBtn    = document.getElementById("fill-sample");
+  const generateBtn = document.getElementById("generate-btn");
+  const toastWrap   = document.getElementById("toast-wrap");
+  const folderBlock = document.getElementById("folder-block");
+  const folderBtn   = document.getElementById("folder-btn");
+  const folderInput = document.getElementById("folder-input");
+  const folderSelectWrap = document.getElementById("folder-select-wrap");
+  const folderSelect = document.getElementById("folder-select");
+  const folderDivider = document.getElementById("folder-divider");
+
+  // ---------- State ----------
+  let fileBuffer = null;   // ArrayBuffer of the uploaded docx
+  let originalName = "";   // e.g. "contract.docx"
+  let tagList = [];        // [{ name, label, curly, bracket, fmt:{bold,italic,underline} }]
+  let folderFiles = {};    // name -> File, from the picked template folder
+
+  // ---------- Toast helper ----------
+  function toast(message, type) {
+    type = type || "info";
+    const colors = {
+      error:   { bar: "#ef4444", bg: "#fef2f2", text: "#991b1b", ring: "#fecaca" },
+      success: { bar: "#10b981", bg: "#ecfdf5", text: "#065f46", ring: "#a7f3d0" },
+      info:    { bar: "#4f46e5", bg: "#eef2ff", text: "#3730a3", ring: "#c7d2fe" },
+    };
+    const c = colors[type] || colors.info;
+    const el = document.createElement("div");
+    el.className = "toast rounded-xl border px-4 py-3 text-sm font-medium shadow-lg flex items-start gap-3";
+    el.style.background = c.bg;
+    el.style.color = c.text;
+    el.style.borderColor = c.ring;
+    el.innerHTML =
+      '<span style="display:inline-block;width:4px;align-self:stretch;border-radius:99px;background:' + c.bar + '"></span>' +
+      '<span style="flex:1">' + escapeHtml(message) + '</span>';
+    toastWrap.appendChild(el);
+    setTimeout(function () {
+      el.style.transition = "opacity .3s, transform .3s";
+      el.style.opacity = "0";
+      el.style.transform = "translateY(-8px)";
+      setTimeout(function () { el.remove(); }, 320);
+    }, type === "error" ? 6000 : 4000);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (m) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m];
+    });
+  }
+
+  // ---------- Pretty labels ----------
+  function labelize(name) {
+    return name
+      .replace(/[._\-/]+/g, " ")              // underscores / dots / hyphens / slashes -> space
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2") // camelCase -> spaced
+      .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+      .replace(/\s+/g, " ")
+      .trim()
+      .split(" ")
+      .map(function (w) {
+        return w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
+      })
+      .join(" ");
+  }
+
+  // ---------- Tag scanning ----------
+  // Curly: {tag}. Skip section/condition/raw markers (#, /, ^, >, &, !).
+  // Bracket: [tag]. Tag names may contain spaces and commas (e.g. [COMPANY CITY, STATE, ZIP]).
+  // To avoid matching real prose, a candidate must contain at least one letter, stay short,
+  // and not look like a sentence (no terminal punctuation).
+  function isPlausibleTag(raw) {
+    if (!raw) return false;
+    if (raw.length > 60) return false;            // runaway / sentence
+    if (!/[A-Za-z]/.test(raw)) return false;      // skip "[1]", "[2024]", etc.
+    if (/[.!?;:]/.test(raw)) return false;        // skip sentence-like bracketed prose
+    return true;
+  }
+
+  function scanText(text, curlySet, bracketSet) {
+    if (!text) return;
+    let m;
+
+    const curlyRe = /\{\s*([^{}]+?)\s*\}/g;
+    while ((m = curlyRe.exec(text)) !== null) {
+      let raw = m[1].trim().replace(/^[%\s]+/, "");
+      if (/^[#/^>&!]/.test(raw)) continue;        // loops / conditions / raw blocks
+      if (isPlausibleTag(raw)) curlySet.add(raw);
+    }
+
+    const bracketRe = /\[\s*([^\[\]]+?)\s*\]/g;
+    while ((m = bracketRe.exec(text)) !== null) {
+      const raw = m[1].trim();
+      if (isPlausibleTag(raw)) bracketSet.add(raw);
+    }
+  }
+
+  function extractTags(buffer) {
+    const curlySet = new Set();
+    const bracketSet = new Set();
+
+    // Method 1 — Docxtemplater getFullText(): rejoins tags split across XML runs (the reliable path).
+    try {
+      const zip = new PizZip(buffer);
+      const doc = new window.docxtemplater(zip, { paragraphLoop: true, linebreaks: true });
+      scanText(doc.getFullText(), curlySet, bracketSet);
+    } catch (e) {
+      /* fall through to raw scan */
+    }
+
+    // Method 2 — raw XML across body + headers + footers (catches tags getFullText may miss).
+    try {
+      const zip = new PizZip(buffer);
+      Object.keys(zip.files).forEach(function (name) {
+        if (/word\/(document|header\d*|footer\d*)\.xml$/i.test(name)) {
+          const xml = zip.files[name].asText();
+          const stripped = xml.replace(/<[^>]+>/g, "");
+          scanText(stripped, curlySet, bracketSet);
+        }
+      });
+    } catch (e) {
+      /* ignore */
+    }
+
+    // Merge into a unique, ordered list keyed by tag name.
+    const byName = {};
+    const order = [];
+    function add(name, kind) {
+      if (!byName[name]) {
+        byName[name] = {
+          name: name, label: labelize(name), curly: false, bracket: false,
+          fmt: { bold: false, italic: false, underline: false }
+        };
+        order.push(name);
+      }
+      byName[name][kind] = true;
+    }
+    curlySet.forEach(function (n) { add(n, "curly"); });
+    bracketSet.forEach(function (n) { add(n, "bracket"); });
+
+    return order.map(function (n) { return byName[n]; });
+  }
+
+  // ---------- Form rendering ----------
+  function renderForm() {
+    fieldsWrap.innerHTML = "";
+    tagList.forEach(function (tag, i) {
+      const wrap = document.createElement("div");
+      wrap.className = "field-anim";
+      wrap.style.animationDelay = (i * 35) + "ms";
+
+      const id = "field-" + i;
+      const styleBadge = tag.curly && tag.bracket
+        ? "{ } / [ ]"
+        : tag.bracket ? "[ ]" : "{ }";
+
+      const preset = companyValueFor(tag.name);     // string or null
+      const presetVal = preset == null ? "" : preset;
+      const autoTag = preset != null
+        ? '<span class="text-[9px] font-semibold uppercase tracking-wide text-emerald-600 bg-emerald-50 border border-emerald-100 rounded px-1.5 py-0.5">auto</span>'
+        : "";
+
+      const fmtBtns =
+        '<div class="flex items-center gap-1" data-idx="' + i + '">' +
+          '<button type="button" class="fmt-btn" data-fmt="bold"      data-idx="' + i + '" title="Bold">B</button>' +
+          '<button type="button" class="fmt-btn" data-fmt="italic"    data-idx="' + i + '" title="Italic">I</button>' +
+          '<button type="button" class="fmt-btn" data-fmt="underline" data-idx="' + i + '" title="Underline">U</button>' +
+        '</div>';
+
+      wrap.innerHTML =
+        '<div class="flex items-center justify-between mb-1.5 gap-2">' +
+          '<label for="' + id + '" class="flex items-center gap-1.5 min-w-0">' +
+            '<span class="text-sm font-semibold text-slate-700 truncate">' + escapeHtml(tag.label) + '</span>' +
+            autoTag +
+          '</label>' +
+          '<div class="flex items-center gap-2 shrink-0">' +
+            fmtBtns +
+            '<span class="text-[10px] font-mono text-slate-400">' + styleBadge + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<input id="' + id + '" data-name="' + escapeHtml(tag.name) + '" type="text" ' +
+          'value="' + escapeHtml(presetVal) + '" ' +
+          'placeholder="Enter ' + escapeHtml(tag.label.toLowerCase()) + '" autocomplete="off" ' +
+          'class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[15px] text-slate-800 placeholder-slate-400 transition-shadow" />';
+
+      fieldsWrap.appendChild(wrap);
+    });
+
+    fileNameEl.textContent = originalName;
+    const n = tagList.length;
+    tagCountEl.textContent = n + (n === 1 ? " field detected" : " fields detected");
+
+    uploadView.classList.add("hidden");
+    formView.classList.remove("hidden");
+    const first = fieldsWrap.querySelector("input");
+    if (first) setTimeout(function () { first.focus(); }, 250);
+  }
+
+  // Reflect a field's chosen formatting on its input (live preview).
+  function previewFormat(i) {
+    const input = document.getElementById("field-" + i);
+    if (!input) return;
+    const f = tagList[i].fmt;
+    input.style.fontWeight = f.bold ? "700" : "";
+    input.style.fontStyle = f.italic ? "italic" : "";
+    input.style.textDecoration = f.underline ? "underline" : "";
+  }
+
+  function collectData() {
+    const curlyData = {};
+    const bracketData = {};
+    tagList.forEach(function (tag, i) {
+      const input = document.getElementById("field-" + i);
+      const val = input ? input.value : "";
+      if (tag.curly) curlyData[tag.name] = val;
+      if (tag.bracket) bracketData[tag.name] = val;
+    });
+    return { curlyData: curlyData, bracketData: bracketData };
+  }
+
+  // ---------- File handling ----------
+  // Core ingest: takes a docx ArrayBuffer + display name, parses and shows the form.
+  function ingestDocx(buffer, name) {
+    try {
+      fileBuffer = buffer;
+      originalName = name;
+      tagList = extractTags(fileBuffer);
+      if (tagList.length === 0) {
+        toast("No tags found. Please ensure your document contains placeholders like {name} or [name].", "error");
+        return false;
+      }
+      renderForm();
+      toast("Found " + tagList.length + " placeholder" + (tagList.length === 1 ? "" : "s") + ". Fill them in below.", "success");
+      return true;
+    } catch (err) {
+      console.error(err);
+      toast("Could not read this document. It may be corrupted or not a valid .docx file.", "error");
+      return false;
+    }
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    const isDocx = /\.docx$/i.test(file.name) ||
+      file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    if (!isDocx) {
+      toast("That doesn't look like a .docx file. Please choose a Word document (.docx).", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function (e) { ingestDocx(e.target.result, file.name); };
+    reader.onerror = function () {
+      toast("Something went wrong while reading the file. Please try again.", "error");
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  // ---------- Field-level formatting (bold / italic / underline) ----------
+  // Strategy: BEFORE rendering, find the run that holds a placeholder and give
+  // ONLY that placeholder its own run carrying the chosen run-properties. When
+  // docxtemplater later swaps the placeholder for the value, the value inherits
+  // the styling. This styles only the field value, not surrounding text.
+  function reEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+  function buildRpr(innerRpr, fmt) {
+    let inner = innerRpr || "";
+    let add = "";
+    if (fmt.bold && !/<w:b\b/.test(inner)) add += "<w:b/>";
+    if (fmt.italic && !/<w:i\b/.test(inner)) add += "<w:i/>";
+    if (fmt.underline && !/<w:u\b/.test(inner)) add += '<w:u w:val="single"/>';
+    return "<w:rPr>" + add + inner + "</w:rPr>";
+  }
+
+  // styled = [{ ph: "[NAME]" | "{name}", fmt }]
+  function styleRunsInXml(xml, styled) {
+    return xml.replace(/<w:r\b[^>]*>([\s\S]*?)<\/w:r>/g, function (runFull, runInner) {
+      // Only handle simple text runs (exactly one <w:t>, no tabs/breaks/drawings).
+      if (/<w:(tab|br|drawing|object|pict|fldChar|instrText)\b/.test(runInner)) return runFull;
+      const tMatches = runInner.match(/<w:t\b/g);
+      if (!tMatches || tMatches.length !== 1) return runFull;
+      const tMatch = runInner.match(/(<w:t\b[^>]*>)([\s\S]*?)(<\/w:t>)/);
+      if (!tMatch) return runFull;
+
+      const text = tMatch[2];
+      const relevant = styled.filter(function (s) { return text.indexOf(s.ph) !== -1; });
+      if (!relevant.length) return runFull;
+
+      const rprMatch = runInner.match(/<w:rPr>([\s\S]*?)<\/w:rPr>/);
+      const rprInner = rprMatch ? rprMatch[1] : "";
+      const rprPlain = rprMatch ? rprMatch[0] : "";
+
+      // Preserve whitespace inside the split runs.
+      let tOpen = tMatch[1];
+      if (!/xml:space=/.test(tOpen)) tOpen = tOpen.replace(/^<w:t/, '<w:t xml:space="preserve"');
+
+      const phMap = {};
+      relevant.forEach(function (s) { phMap[s.ph] = s.fmt; });
+      const phs = relevant.map(function (s) { return s.ph; }).sort(function (a, b) { return b.length - a.length; });
+      const splitRe = new RegExp("(" + phs.map(reEsc).join("|") + ")");
+      const parts = text.split(splitRe);
+
+      let outRuns = "";
+      parts.forEach(function (part) {
+        if (part === "") return;
+        if (Object.prototype.hasOwnProperty.call(phMap, part)) {
+          outRuns += "<w:r>" + buildRpr(rprInner, phMap[part]) + tOpen + part + "</w:t></w:r>";
+        } else {
+          outRuns += "<w:r>" + rprPlain + tOpen + part + "</w:t></w:r>";
+        }
+      });
+      return outRuns;
+    });
+  }
+
+  function applyFormatting(zip) {
+    const styled = [];
+    tagList.forEach(function (t) {
+      if (t.fmt && (t.fmt.bold || t.fmt.italic || t.fmt.underline)) {
+        if (t.bracket) styled.push({ ph: "[" + t.name + "]", fmt: t.fmt });
+        if (t.curly) styled.push({ ph: "{" + t.name + "}", fmt: t.fmt });
+      }
+    });
+    if (!styled.length) return;
+    Object.keys(zip.files).forEach(function (name) {
+      if (/word\/(document|header\d*|footer\d*)\.xml$/i.test(name)) {
+        const xml = zip.files[name].asText();
+        const out = styleRunsInXml(xml, styled);
+        if (out !== xml) zip.file(name, out);
+      }
+    });
+  }
+
+  // ---------- Generate & download ----------
+  function describeRenderError(err) {
+    if (err && err.properties && Array.isArray(err.properties.errors) && err.properties.errors.length) {
+      const first = err.properties.errors[0];
+      const ctx = (first.properties && first.properties.id) ? (" near '" + first.properties.id + "'") : "";
+      return "The template has a tag problem" + ctx + ". Check for unmatched braces or brackets.";
+    }
+    return "Could not generate the document. Please check the template's placeholders.";
+  }
+
+  function generate() {
+    if (!fileBuffer) {
+      toast("Please upload a document first.", "error");
+      return;
+    }
+    const data = collectData();
+    const opts = {
+      paragraphLoop: true,
+      linebreaks: true,
+      nullGetter: function () { return ""; },
+      // Resolve each tag by its exact, literal name. This is what lets tags
+      // containing spaces or commas (e.g. "COMPANY CITY, STATE, ZIP") work,
+      // since the default parser would otherwise try to interpret them.
+      parser: function (tag) {
+        return {
+          get: function (scope) {
+            if (tag === ".") return scope;
+            return scope ? scope[tag] : undefined;
+          },
+        };
+      },
+    };
+
+    generateBtn.disabled = true;
+    const original = generateBtn.innerHTML;
+    generateBtn.innerHTML = '<span class="animate-pulse">Generating…</span>';
+
+    try {
+      let workingZip = new PizZip(fileBuffer);
+
+      // Inject run-level bold/italic/underline for any field the user styled.
+      applyFormatting(workingZip);
+
+      // Pass 1 — fill {curly} tags.
+      const hasCurly = tagList.some(function (t) { return t.curly; });
+      if (hasCurly) {
+        const d1 = new window.docxtemplater(workingZip, Object.assign({ delimiters: { start: "{", end: "}" } }, opts));
+        d1.render(data.curlyData);
+        workingZip = new PizZip(d1.getZip().generate({ type: "arraybuffer" }));
+      }
+
+      // Pass 2 — fill [bracket] tags on the result of pass 1.
+      const hasBracket = tagList.some(function (t) { return t.bracket; });
+      if (hasBracket) {
+        const d2 = new window.docxtemplater(workingZip, Object.assign({ delimiters: { start: "[", end: "]" } }, opts));
+        d2.render(data.bracketData);
+        workingZip = new PizZip(d2.getZip().generate({ type: "arraybuffer" }));
+      }
+
+      const out = workingZip.generate({
+        type: "blob",
+        mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        compression: "DEFLATE",
+      });
+
+      const base = originalName.replace(/\.docx$/i, "");
+      saveAs(out, base + "_populated.docx");
+      toast("Done! Your document has been downloaded.", "success");
+    } catch (err) {
+      console.error(err);
+      toast(describeRenderError(err), "error");
+    } finally {
+      generateBtn.disabled = false;
+      generateBtn.innerHTML = original;
+    }
+  }
+
+  // ---------- Reset ----------
+  function reset() {
+    fileBuffer = null;
+    originalName = "";
+    tagList = [];
+    fileInput.value = "";
+    fieldsWrap.innerHTML = "";
+    if (folderSelect) folderSelect.selectedIndex = 0;
+    formView.classList.add("hidden");
+    uploadView.classList.remove("hidden");
+  }
+
+  // ---------- Events ----------
+  fileInput.addEventListener("change", function (e) {
+    handleFile(e.target.files && e.target.files[0]);
+  });
+
+  ["dragenter", "dragover"].forEach(function (evt) {
+    dropzone.addEventListener(evt, function (e) {
+      e.preventDefault(); e.stopPropagation();
+      dropzone.classList.add("drop-active");
+    });
+  });
+  ["dragleave", "drop"].forEach(function (evt) {
+    dropzone.addEventListener(evt, function (e) {
+      e.preventDefault(); e.stopPropagation();
+      dropzone.classList.remove("drop-active");
+    });
+  });
+  dropzone.addEventListener("drop", function (e) {
+    const dt = e.dataTransfer;
+    if (dt && dt.files && dt.files.length) handleFile(dt.files[0]);
+  });
+
+  // Prevent the browser from opening a file dropped outside the zone.
+  ["dragover", "drop"].forEach(function (evt) {
+    window.addEventListener(evt, function (e) {
+      if (!dropzone.contains(e.target)) e.preventDefault();
+    });
+  });
+
+  resetBtn.addEventListener("click", reset);
+  clearBtn.addEventListener("click", function () {
+    fieldsWrap.querySelectorAll("input").forEach(function (i) { i.value = ""; });
+    const first = fieldsWrap.querySelector("input");
+    if (first) first.focus();
+  });
+  generateBtn.addEventListener("click", generate);
+
+  // Enter on a field submits.
+  fieldsWrap.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); generate(); }
+  });
+
+  // Toggle field-level Bold / Italic / Underline.
+  fieldsWrap.addEventListener("click", function (e) {
+    const btn = e.target.closest && e.target.closest(".fmt-btn");
+    if (!btn) return;
+    const idx = parseInt(btn.getAttribute("data-idx"), 10);
+    const type = btn.getAttribute("data-fmt");
+    if (isNaN(idx) || !tagList[idx]) return;
+    tagList[idx].fmt[type] = !tagList[idx].fmt[type];
+    btn.classList.toggle("active", tagList[idx].fmt[type]);
+    previewFormat(idx);
+  });
+
+  // Select a template by its key from the loaded folder (File or fetched buffer).
+  function chooseTemplate(name) {
+    const entry = folderFiles[name];
+    if (!entry) return;
+    if (entry.kind === "buffer") ingestDocx(entry.data.slice(0), name);
+    else handleFile(entry.data);
+  }
+
+  function populateFolderSelect(names) {
+    folderSelect.innerHTML = '<option value="">— Select a document —</option>';
+    names.sort(function (a, b) { return a.localeCompare(b); }).forEach(function (n) {
+      const opt = document.createElement("option");
+      opt.value = n; opt.textContent = n;
+      folderSelect.appendChild(opt);
+    });
+    folderSelectWrap.classList.remove("hidden");
+  }
+
+  // ---------- Automatic detection (works when the page is served, e.g. a local server) ----------
+  function fetchArrayBuffer(url) {
+    return fetch(url, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.arrayBuffer();
+    });
+  }
+
+  function tryAutoLoadFolder() {
+    // file:// pages cannot read local folders — fetch will reject, and we fall back to the picker.
+    if (location.protocol === "file:") return;
+
+    const base = TEMPLATE_FOLDER.replace(/\/+$/, "");
+
+    // 1) Optional structured manifest: P6DCS/templates.json -> ["a.docx", "b.docx"]
+    const manifestUrl = base + "/templates.json";
+    fetch(manifestUrl, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no manifest"); return r.json(); })
+      .then(function (list) {
+        const docs = (Array.isArray(list) ? list : []).map(String).filter(function (n) { return /\.docx$/i.test(n); });
+        if (!docs.length) throw new Error("empty manifest");
+        return docs;
+      })
+      .catch(function () {
+        // 2) Fall back to parsing a directory listing (e.g. `python -m http.server`).
+        return fetch(base + "/", { cache: "no-store" }).then(function (r) {
+          if (!r.ok) throw new Error("no listing");
+          return r.text();
+        }).then(function (html) {
+          const doc = new DOMParser().parseFromString(html, "text/html");
+          const names = [];
+          doc.querySelectorAll("a[href]").forEach(function (a) {
+            let href = a.getAttribute("href").split("?")[0].split("#")[0];
+            try { href = decodeURIComponent(href); } catch (e) {}
+            href = href.replace(/\/+$/, "");
+            const file = href.split("/").pop();
+            if (/\.docx$/i.test(file) && !/^~\$/.test(file) && names.indexOf(file) === -1) names.push(file);
+          });
+          if (!names.length) throw new Error("no docx in listing");
+          return names;
+        });
+      })
+      .then(function (docs) {
+        // Fetch each docx into memory.
+        return Promise.all(docs.map(function (name) {
+          return fetchArrayBuffer(base + "/" + encodeURIComponent(name))
+            .then(function (buf) { folderFiles[name] = { kind: "buffer", data: buf }; return name; })
+            .catch(function () { return null; });
+        }));
+      })
+      .then(function (results) {
+        const ok = results.filter(Boolean);
+        if (!ok.length) return;
+        folderBlock.classList.remove("hidden");
+        folderDivider.classList.remove("hidden");
+        populateFolderSelect(ok);
+        folderBtn.textContent = "Reload";
+        document.getElementById("folder-hint").innerHTML =
+          'Auto-detected <span class="font-mono text-indigo-600">' + escapeHtml(base) + '</span> — ' +
+          ok.length + ' template' + (ok.length === 1 ? "" : "s") + '. Pick one below.';
+        toast("Auto-detected " + ok.length + " template" + (ok.length === 1 ? "" : "s") + " in " + base + ".", "success");
+      })
+      .catch(function () { /* stay with manual picker */ });
+  }
+
+  // ---------- Template folder picker (manual fallback) ----------
+  (function initFolderPicker() {
+    const supported = ("webkitdirectory" in folderInput) || ("directory" in folderInput);
+    if (supported) {
+      folderBlock.classList.remove("hidden");
+      folderDivider.classList.remove("hidden");
+    }
+
+    folderBtn.addEventListener("click", function () {
+      folderInput.value = "";
+      folderInput.click();
+    });
+
+    folderInput.addEventListener("change", function (e) {
+      const files = Array.prototype.slice.call(e.target.files || []);
+      const docs = files.filter(function (f) { return /\.docx$/i.test(f.name) && !/^~\$/.test(f.name); });
+      folderFiles = {};
+
+      if (!docs.length) {
+        folderSelect.innerHTML = '<option value="">— Select a document —</option>';
+        folderSelectWrap.classList.add("hidden");
+        toast("No .docx files found in that folder.", "error");
+        return;
+      }
+
+      docs.forEach(function (f) { folderFiles[f.name] = { kind: "file", data: f }; });
+      populateFolderSelect(docs.map(function (f) { return f.name; }));
+
+      const rel = docs[0].webkitRelativePath || "";
+      const folderName = rel.indexOf("/") !== -1 ? rel.split("/")[0] : "folder";
+      document.getElementById("folder-hint").innerHTML =
+        'Loaded <span class="font-mono text-indigo-600">' + escapeHtml(folderName) + '</span> — ' +
+        docs.length + ' template' + (docs.length === 1 ? "" : "s") + ' found.';
+      toast(docs.length + " template" + (docs.length === 1 ? "" : "s") + " loaded. Pick one from the dropdown.", "success");
+    });
+
+    folderSelect.addEventListener("change", function () {
+      if (folderSelect.value) chooseTemplate(folderSelect.value);
+    });
+
+    // Attempt automatic detection (no-op on file://; populates the dropdown when served).
+    tryAutoLoadFolder();
+  })();
+
+  // Sanity check that the libs loaded (helps when offline).
+  window.addEventListener("load", function () {
+    if (typeof PizZip === "undefined" || typeof window.docxtemplater === "undefined" || typeof saveAs === "undefined") {
+      toast("Some libraries failed to load. Check your internet connection and reload the page.", "error");
+    }
+  });
+})();
+</script>
+</body>
+</html>
